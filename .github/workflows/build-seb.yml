@@ -28,8 +28,12 @@ jobs:
     - name: Setup MSBuild
       uses: microsoft/setup-msbuild@v2
 
-    - name: Build solution
-      run: msbuild SafeExamBrowser.sln /p:Configuration=${{ matrix.configuration }} /p:Platform=${{ matrix.platform }} /t:Build
+    - name: Build solution (without Setup/signing)
+      run: |
+        $slnContent = Get-Content SafeExamBrowser.sln -Raw
+        $filtered = $slnContent -replace '(?ms)Project\("\{[^}]+\}"\)\s*=\s*"Setup".*?EndProject\r?\n', ''
+        Set-Content SafeExamBrowser.filtered.sln $filtered
+        msbuild SafeExamBrowser.filtered.sln /p:Configuration=${{ matrix.configuration }} /p:Platform=${{ matrix.platform }} /t:Build
 
     - name: Collect artifacts
       run: |
