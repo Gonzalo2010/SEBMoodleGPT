@@ -10,6 +10,9 @@ SolidCompression=yes
 ArchitecturesAllowed=x64
 DisableProgramGroupPage=yes
 
+[Dirs]
+Name: "{localappdata}\SafeExamBrowser\Temp"
+
 [Files]
 Source: "..\artifacts\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
