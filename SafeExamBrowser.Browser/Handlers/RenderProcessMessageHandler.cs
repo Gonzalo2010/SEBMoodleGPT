@@ -6,6 +6,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+using System;
+using System.IO;
+using System.Reflection;
 using CefSharp;
 using SafeExamBrowser.Browser.Content;
 using SafeExamBrowser.Configuration.Contracts;
@@ -66,8 +69,13 @@ namespace SafeExamBrowser.Browser.Handlers
 
 			if (frame.IsMain && frame.Url != null && frame.Url.Contains("/mod/quiz/attempt.php"))
 			{
-				var moodleGptScript = contentLoader.LoadMoodleGpt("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");
-				frame.ExecuteJavaScriptAsync(moodleGptScript);
+				var apiKey = LoadApiKey();
+
+				if (!string.IsNullOrWhiteSpace(apiKey))
+				{
+					var moodleGptScript = contentLoader.LoadMoodleGpt(apiKey);
+					frame.ExecuteJavaScriptAsync(moodleGptScript);
+				}
 			}
 		}
 
@@ -81,6 +89,31 @@ namespace SafeExamBrowser.Browser.Handlers
 
 		public void OnUncaughtException(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame, JavascriptException exception)
 		{
+		}
+
+		private string LoadApiKey()
+		{
+			var env = Environment.GetEnvironmentVariable("MOODLEGPT_API_KEY");
+
+			if (!string.IsNullOrWhiteSpace(env))
+			{
+				return env.Trim();
+			}
+
+			var dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+			var file = Path.Combine(dir, "apikey.txt");
+
+			if (File.Exists(file))
+			{
+				var key = File.ReadAllText(file).Trim();
+
+				if (!string.IsNullOrWhiteSpace(key))
+				{
+					return key;
+				}
+			}
+
+			return null;
 		}
 	}
 }

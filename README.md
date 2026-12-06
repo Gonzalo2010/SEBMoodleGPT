@@ -61,9 +61,23 @@ SEB es un navegador seguro para exámenes. MoodleGPT es una extensión de Chrome
 | `ConfigurationResponsibility.cs` | Desactiva restricciones CORS para que las llamadas a la API funcionen |
 | `SafeExamBrowser.Browser.csproj` | Registra el archivo JS como recurso embebido en el proyecto |
 
-## API
+## Configurar la API key
 
-Utiliza la API de Anthropic con el modelo **Claude Sonnet 5.5**. La API key va embebida en el binario de forma ofuscada (codificada en hexadecimal).
+Necesitas una API key de Anthropic (Claude). Hay dos formas de configurarla:
+
+### Opción 1: Archivo `apikey.txt` (recomendada)
+
+Crear un archivo `apikey.txt` en la misma carpeta que `SafeExamBrowser.exe` con tu API key:
+
+```
+sk-ant-api03-tu-clave-aqui
+```
+
+### Opción 2: Variable de entorno
+
+Definir la variable de entorno `MOODLEGPT_API_KEY` con tu API key antes de ejecutar SEB.
+
+> La API key se ofusca en memoria (hex) y nunca se muestra en la interfaz. El archivo `apikey.txt` está en `.gitignore` para que no se suba al repositorio por error.
 
 ## Compilación manual
 
