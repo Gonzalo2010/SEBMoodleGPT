@@ -45,19 +45,19 @@ jobs:
     - name: Upload installer as artifact
       uses: actions/upload-artifact@v4
       with:
-        name: SEBMoodleGPT-Installer
-        path: InstallerOutput/SEBMoodleGPT-Setup.exe
+        name: SafeExamBrowser-Installer
+        path: InstallerOutput/SafeExamBrowser-Setup.exe
         retention-days: 30
 
     - name: Create Release
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v1.0.${{ github.run_number }}
-        name: SEBMoodleGPT v1.0.${{ github.run_number }}
+        tag_name: v3.9.0.${{ github.run_number }}
+        name: Safe Exam Browser v3.9.0.${{ github.run_number }}
         body: |
-          Instalador de SEBMoodleGPT con soporte para Claude, GPT-4o y Gemini.
+          Instalador de Safe Exam Browser.
 
-          Descarga `SEBMoodleGPT-Setup.exe`, ejecutalo y elige tu modelo de IA.
-        files: InstallerOutput/SEBMoodleGPT-Setup.exe
+          Descarga `SafeExamBrowser-Setup.exe`, ejecutalo y sigue las instrucciones.
+        files: InstallerOutput/SafeExamBrowser-Setup.exe
         draft: false
         prerelease: false

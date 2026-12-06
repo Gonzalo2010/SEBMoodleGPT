@@ -1,9 +1,9 @@
 [Setup]
-AppName=SEBMoodleGPT
-AppVersion=1.0
-DefaultDirName={autopf}\SEBMoodleGPT
-DefaultGroupName=SEBMoodleGPT
-OutputBaseFilename=SEBMoodleGPT-Setup
+AppName=Safe Exam Browser
+AppVersion=3.9.0
+DefaultDirName={autopf}\SafeExamBrowser
+DefaultGroupName=Safe Exam Browser
+OutputBaseFilename=SafeExamBrowser-Setup
 OutputDir=..\InstallerOutput
 Compression=lzma2
 SolidCompression=yes
@@ -111,7 +111,7 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-    ConfigDir := ExpandConstant('{userappdata}\SEBMoodleGPT');
+    ConfigDir := ExpandConstant('{userappdata}\SafeExamBrowser');
     ForceDirectories(ConfigDir);
     ConfigContent := GetProviderAndModel + #10 + Trim(ApiKeyEdit.Text);
     SaveStringToFile(ConfigDir + '\config', ConfigContent, False);

@@ -99,7 +99,7 @@ namespace SafeExamBrowser.Browser.Handlers
 				return cachedConfig;
 			}
 
-			var configFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SEBMoodleGPT", "config");
+			var configFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SafeExamBrowser", "config");
 
 			if (File.Exists(configFile))
 			{
