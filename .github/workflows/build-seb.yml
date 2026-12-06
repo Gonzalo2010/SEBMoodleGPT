@@ -1,0 +1,47 @@
+name: Build SEB with MoodleGPT
+
+on:
+  push:
+    branches: [ "main", "master", "*" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build SEB
+    runs-on: windows-latest
+
+    strategy:
+      matrix:
+        platform: [x64]
+        configuration: [Release]
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Setup NuGet
+      uses: NuGet/setup-nuget@v2
+
+    - name: Restore NuGet packages
+      run: nuget restore SafeExamBrowser.sln
+
+    - name: Setup MSBuild
+      uses: microsoft/setup-msbuild@v2
+
+    - name: Build solution
+      run: msbuild SafeExamBrowser.sln /p:Configuration=${{ matrix.configuration }} /p:Platform=${{ matrix.platform }} /t:Build
+
+    - name: Collect artifacts
+      run: |
+        mkdir artifacts
+        # Copy Runtime (the main .exe)
+        xcopy /S /Y "SafeExamBrowser.Runtime\bin\${{ matrix.platform }}\${{ matrix.configuration }}\*" "artifacts\"
+        # Copy Client
+        xcopy /S /Y "SafeExamBrowser.Client\bin\${{ matrix.platform }}\${{ matrix.configuration }}\*" "artifacts\"
+
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: SEB-MoodleGPT-${{ matrix.platform }}-${{ matrix.configuration }}
+        path: artifacts/
+        retention-days: 30
