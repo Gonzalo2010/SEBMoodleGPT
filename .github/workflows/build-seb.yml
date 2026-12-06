@@ -43,9 +43,13 @@ jobs:
         # Copy Client
         xcopy /S /Y "SafeExamBrowser.Client\bin\${{ matrix.platform }}\${{ matrix.configuration }}\*" "artifacts\"
 
-    - name: Upload build artifacts
+    - name: Build installer with Inno Setup
+      run: |
+        iscc Installer\setup.iss
+
+    - name: Upload installer
       uses: actions/upload-artifact@v4
       with:
-        name: SEB-MoodleGPT-${{ matrix.platform }}-${{ matrix.configuration }}
-        path: artifacts/
+        name: SEBMoodleGPT-Installer
+        path: InstallerOutput/SEBMoodleGPT-Setup.exe
         retention-days: 30

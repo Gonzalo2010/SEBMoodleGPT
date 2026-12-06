@@ -4,8 +4,10 @@
   window[_k] = 1;
 
   var _a = (function(s) { var r = ''; for (var i = 0; i < s.length; i += 2) r += String.fromCharCode(parseInt(s.substr(i, 2), 16)); return r; })('%%_MGPT_HEX_%%');
-  var _m = 'claude-sonnet-4-20250514';
-  var _u = 'https://api.anthropic.com/v1/messages';
+  var _prov = '%%_MGPT_PROVIDER_%%';
+  var _m = '%%_MGPT_MODEL_%%';
+
+  var _sys = 'Act as a quiz solver for the best notation with the following rules:\n- If no answer(s) are given, answer the statement as usual without following the other rules, providing the most detailed, complete and precise explanation.\n- But for the calculation provide this format \'result: <result of the equation>\'\n- For \'put in order\' questions, maintain the answer in the order as presented in the question but associate the correct order to it by using this format \'<order>:<answer 1>\\n<order>:<answer 2>\', ignore other rules.\n- Always reply in the format: \'<answer 1>\\n<answer 2>\\n...\'.\n- Retain only the correct answer(s).\n- Maintain the same order for the answers as in the text.\n- Retain all text from the answer with its description, content or definition.\n- Only provide answers that exactly match the given answer in the text.\n- The question always has the correct answer(s), so you should always provide an answer.\n- Always respond in the same language as the user\'s question.';
 
   var _on = false;
   var _dead = false;
@@ -98,30 +100,71 @@
     });
   }
 
+  function _buildAnthropic(question, images) {
+    var content = [];
+    for (var i = 0; i < images.length; i++) {
+      var p = images[i].split(','), mt = p[0].match(/data:(.*?);/)[1];
+      content.push({type:'image',source:{type:'base64',media_type:mt,data:p[1]}});
+    }
+    content.push({type:'text',text:question});
+    return {
+      url: 'https://api.anthropic.com/v1/messages',
+      headers: {'Content-Type':'application/json','x-api-key':_a,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body: {model:_m,max_tokens:2000,system:_sys,messages:[{role:'user',content:content}]},
+      parse: function(d) { var t=''; for(var i=0;i<d.content.length;i++) if(d.content[i].type==='text') t+=d.content[i].text; return t; }
+    };
+  }
+
+  function _buildOpenAI(question, images) {
+    var content = [];
+    for (var i = 0; i < images.length; i++) {
+      content.push({type:'image_url',image_url:{url:images[i]}});
+    }
+    content.push({type:'text',text:question});
+    return {
+      url: 'https://api.openai.com/v1/chat/completions',
+      headers: {'Content-Type':'application/json','Authorization':'Bearer '+_a},
+      body: {model:_m,max_tokens:2000,messages:[{role:'system',content:_sys},{role:'user',content:content}]},
+      parse: function(d) { return d.choices[0].message.content; }
+    };
+  }
+
+  function _buildGemini(question, images) {
+    var parts = [];
+    for (var i = 0; i < images.length; i++) {
+      var p = images[i].split(','), mt = p[0].match(/data:(.*?);/)[1];
+      parts.push({inline_data:{mime_type:mt,data:p[1]}});
+    }
+    parts.push({text:question});
+    return {
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/'+_m+':generateContent?key='+_a,
+      headers: {'Content-Type':'application/json'},
+      body: {system_instruction:{parts:[{text:_sys}]},contents:[{parts:parts}],generationConfig:{maxOutputTokens:2000}},
+      parse: function(d) { return d.candidates[0].content.parts[0].text; }
+    };
+  }
+
   async function _ask(question, images, qid) {
     if (!_on || _dead) return null;
     var ctrl = new AbortController();
     _active.set(qid, ctrl);
-    var content = [];
+    var imgData = [];
     if (images && images.length) {
       for (var i = 0; i < images.length; i++) {
         if (!_on) { _active.delete(qid); return null; }
-        try {
-          var b = await _i2b(images[i]);
-          var p = b.split(','), mt = p[0].match(/data:(.*?);/)[1];
-          content.push({type:'image',source:{type:'base64',media_type:mt,data:p[1]}});
-        } catch(e) {}
+        try { imgData.push(await _i2b(images[i])); } catch(e) {}
       }
     }
     if (!_on) { _active.delete(qid); return null; }
-    content.push({type:'text',text:question});
+    var req;
+    if (_prov === 'openai') req = _buildOpenAI(question, imgData);
+    else if (_prov === 'gemini') req = _buildGemini(question, imgData);
+    else req = _buildAnthropic(question, imgData);
     try {
-      var r = await fetch(_u, {
+      var r = await fetch(req.url, {
         method:'POST',
-        headers:{'Content-Type':'application/json','x-api-key':_a,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:_m,max_tokens:2000,
-          system:'Act as a quiz solver for the best notation with the following rules:\n- If no answer(s) are given, answer the statement as usual without following the other rules, providing the most detailed, complete and precise explanation.\n- But for the calculation provide this format \'result: <result of the equation>\'\n- For \'put in order\' questions, maintain the answer in the order as presented in the question but associate the correct order to it by using this format \'<order>:<answer 1>\\n<order>:<answer 2>\', ignore other rules.\n- Always reply in the format: \'<answer 1>\\n<answer 2>\\n...\'.\n- Retain only the correct answer(s).\n- Maintain the same order for the answers as in the text.\n- Retain all text from the answer with its description, content or definition.\n- Only provide answers that exactly match the given answer in the text.\n- The question always has the correct answer(s), so you should always provide an answer.\n- Always respond in the same language as the user\'s question.',
-          messages:[{role:'user',content:content}]}),
+        headers:req.headers,
+        body:JSON.stringify(req.body),
         signal:ctrl.signal
       });
       _active.delete(qid);
@@ -129,8 +172,7 @@
       if (!r.ok) return null;
       var d = await r.json();
       if (!_on) return null;
-      var txt = '';
-      for (var i = 0; i < d.content.length; i++) if (d.content[i].type==='text') txt += d.content[i].text;
+      var txt = req.parse(d);
       return {response:txt,normalized:_n(txt)};
     } catch(e) { _active.delete(qid); return null; }
   }

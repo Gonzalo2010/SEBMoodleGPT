@@ -101,7 +101,7 @@ namespace SafeExamBrowser.Browser.Content
 			return clipboard;
 		}
 
-		internal string LoadMoodleGpt(string apiKey)
+		internal string LoadMoodleGpt(string provider, string model, string apiKey)
 		{
 			if (moodleGpt == default)
 			{
@@ -117,7 +117,10 @@ namespace SafeExamBrowser.Browser.Content
 
 			var hex = string.Concat(System.Text.Encoding.UTF8.GetBytes(apiKey).Select(b => b.ToString("x2")));
 
-			return moodleGpt.Replace("%%_MGPT_HEX_%%", hex);
+			return moodleGpt
+				.Replace("%%_MGPT_HEX_%%", hex)
+				.Replace("%%_MGPT_PROVIDER_%%", provider)
+				.Replace("%%_MGPT_MODEL_%%", model);
 		}
 
 		internal string LoadPageZoom()

@@ -188,7 +188,7 @@ namespace SafeExamBrowser.Browser.Handlers
 			{
 				var url = WebUtility.UrlDecode(request.Url);
 
-				if (url.Contains("api.anthropic.com"))
+				if (url.Contains("api.anthropic.com") || url.Contains("api.openai.com") || url.Contains("generativelanguage.googleapis.com"))
 				{
 					return false;
 				}

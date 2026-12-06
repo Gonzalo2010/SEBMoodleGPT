@@ -1,6 +1,6 @@
 # SEBMoodleGPT
 
-Versión modificada de Safe Exam Browser (SEB) con MoodleGPT integrado, utilizando la API de Claude (Sonnet 5.5) de Anthropic.
+Versión modificada de Safe Exam Browser (SEB) con MoodleGPT integrado. Soporta múltiples proveedores de IA.
 
 Tarea de clase de ciberseguridad ofensiva.
 
@@ -8,24 +8,33 @@ Tarea de clase de ciberseguridad ofensiva.
 
 SEB es un navegador seguro para exámenes. MoodleGPT es una extensión de Chrome que resuelve quizzes de Moodle con IA. Este proyecto combina ambos: la funcionalidad de MoodleGPT se inyecta directamente dentro de SEB como JavaScript embebido, sin necesidad de extensiones.
 
-## Cómo descargar el .exe
+## Modelos soportados
+
+| Proveedor | Modelo | Notas |
+|-----------|--------|-------|
+| Anthropic | Claude Sonnet 5.5 | Recomendado |
+| Anthropic | Claude Haiku 5.5 | Más rápido y barato |
+| OpenAI | GPT-4o | |
+| OpenAI | GPT-4o mini | Más rápido y barato |
+| Google | Gemini 2.5 Flash | |
+| Google | Gemini 2.5 Pro | |
+
+## Cómo descargar e instalar
 
 1. Ir a la pestaña **Actions** de este repositorio
-2. Seleccionar la última ejecución del workflow **Build SEB with MoodleGPT** que esté en verde (✅)
-3. Bajar hasta **Artifacts** y descargar **SEB-MoodleGPT-x64-Release**
-4. Descomprimir el ZIP en una carpeta
+2. Seleccionar la última ejecución del workflow **Build SEB with MoodleGPT** que esté en verde
+3. Bajar hasta **Artifacts** y descargar **SEBMoodleGPT-Installer**
+4. Descomprimir el ZIP y ejecutar `SEBMoodleGPT-Setup.exe`
+5. Durante la instalación se te pedirá que elijas el **modelo de IA** e introduzcas tu **API key**
+6. Listo, abrir Safe Exam Browser desde el acceso directo
 
-## Cómo ejecutarlo
-
-1. Abrir `SafeExamBrowser.exe` de la carpeta descomprimida
-2. Configurar SEB para que apunte a tu Moodle como harías normalmente
-3. Navegar hasta un quiz de Moodle y empezar el intento
+Para cambiar de modelo o clave, borra la carpeta `SEBMoodleGPT` de `%AppData%` y reinstala.
 
 ## Cómo usar MoodleGPT dentro de SEB
 
 ### Activar
 - **Mantener pulsada la tecla Ctrl** y hacer **click en el texto de la pregunta** que quieras resolver
-- Mientras Ctrl esté pulsado, Claude analizará la pregunta y autocompletará la respuesta
+- Mientras Ctrl esté pulsado, la IA analizará la pregunta y autocompletará la respuesta
 
 ### Desactivar
 - **Soltar Ctrl** → se aborta inmediatamente cualquier petición en curso, se frena en seco
@@ -41,33 +50,13 @@ SEB es un navegador seguro para exámenes. MoodleGPT es una extensión de Chrome
 
 ## Tipos de pregunta soportados
 
-- ✅ Respuesta única (radio button)
-- ✅ Respuestas múltiples (checkbox)
-- ✅ Desplegables / ordenar (select)
-- ✅ Texto libre (input text / textarea)
-- ✅ Numérico (input number)
-- ✅ Editor Atto (preguntas de ensayo)
-- ✅ Preguntas con imágenes
-
-## Qué archivos se han modificado respecto al SEB original
-
-| Archivo | Qué hace |
-|---------|----------|
-| `Content/MoodleGpt.js` | Toda la lógica de MoodleGPT portada a JavaScript vanilla, sin dependencias |
-| `Content/ContentLoader.cs` | Nuevo método para cargar el JS como recurso embebido |
-| `Handlers/RenderProcessMessageHandler.cs` | Inyecta el JS automáticamente cuando detecta una página de quiz Moodle |
-| `Handlers/RequestHandler.cs` | Permite las peticiones a `api.anthropic.com` sin que el filtro las bloquee |
-| `Handlers/ResourceHandler.cs` | Lo mismo para peticiones de recursos |
-| `ConfigurationResponsibility.cs` | Desactiva restricciones CORS para que las llamadas a la API funcionen |
-| `SafeExamBrowser.Browser.csproj` | Registra el archivo JS como recurso embebido en el proyecto |
-
-## Configurar la API key
-
-Necesitas una API key de Anthropic (Claude).
-
-La primera vez que entres a un quiz de Moodle, SEB te pedirá la API key con un cuadro de diálogo. Solo hay que introducirla una vez: se guarda automáticamente en `%AppData%\SEBMoodleGPT\` para futuras sesiones.
-
-Si quieres cambiar la clave, borra la carpeta `SEBMoodleGPT` de `%AppData%` y te la volverá a pedir.
+- Respuesta única (radio button)
+- Respuestas múltiples (checkbox)
+- Desplegables / ordenar (select)
+- Texto libre (input text / textarea)
+- Numérico (input number)
+- Editor Atto (preguntas de ensayo)
+- Preguntas con imágenes
 
 ## Compilación manual
 
