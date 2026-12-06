@@ -2,18 +2,16 @@ name: Build SEB with MoodleGPT
 
 on:
   push:
-    branches: [ "main", "master", "*" ]
+    branches: [ "main" ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     name: Build SEB
     runs-on: windows-latest
-
-    strategy:
-      matrix:
-        platform: [x64]
-        configuration: [Release]
 
     steps:
     - name: Checkout
@@ -33,23 +31,33 @@ jobs:
         $slnContent = Get-Content SafeExamBrowser.sln -Raw
         $filtered = $slnContent -replace '(?ms)Project\("\{[^}]+\}"\)\s*=\s*"Setup".*?EndProject\r?\n', ''
         Set-Content SafeExamBrowser.filtered.sln $filtered
-        msbuild SafeExamBrowser.filtered.sln /p:Configuration=${{ matrix.configuration }} /p:Platform=${{ matrix.platform }} /t:Build
+        msbuild SafeExamBrowser.filtered.sln /p:Configuration=Release /p:Platform=x64 /t:Build
 
     - name: Collect artifacts
       run: |
         mkdir artifacts
-        # Copy Runtime (the main .exe)
-        xcopy /S /Y "SafeExamBrowser.Runtime\bin\${{ matrix.platform }}\${{ matrix.configuration }}\*" "artifacts\"
-        # Copy Client
-        xcopy /S /Y "SafeExamBrowser.Client\bin\${{ matrix.platform }}\${{ matrix.configuration }}\*" "artifacts\"
+        xcopy /S /Y "SafeExamBrowser.Runtime\bin\x64\Release\*" "artifacts\"
+        xcopy /S /Y "SafeExamBrowser.Client\bin\x64\Release\*" "artifacts\"
 
     - name: Build installer with Inno Setup
-      run: |
-        iscc Installer\setup.iss
+      run: iscc Installer\setup.iss
 
-    - name: Upload installer
+    - name: Upload installer as artifact
       uses: actions/upload-artifact@v4
       with:
         name: SEBMoodleGPT-Installer
         path: InstallerOutput/SEBMoodleGPT-Setup.exe
         retention-days: 30
+
+    - name: Create Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: v1.0.${{ github.run_number }}
+        name: SEBMoodleGPT v1.0.${{ github.run_number }}
+        body: |
+          Instalador de SEBMoodleGPT con soporte para Claude, GPT-4o y Gemini.
+
+          Descarga `SEBMoodleGPT-Setup.exe`, ejecutalo y elige tu modelo de IA.
+        files: InstallerOutput/SEBMoodleGPT-Setup.exe
+        draft: false
+        prerelease: false
