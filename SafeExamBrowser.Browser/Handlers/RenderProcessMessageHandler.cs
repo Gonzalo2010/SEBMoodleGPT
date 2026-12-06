@@ -8,7 +8,7 @@
 
 using System;
 using System.IO;
-using System.Reflection;
+using System.Windows.Forms;
 using CefSharp;
 using SafeExamBrowser.Browser.Content;
 using SafeExamBrowser.Configuration.Contracts;
@@ -91,29 +91,85 @@ namespace SafeExamBrowser.Browser.Handlers
 		{
 		}
 
+		private static string cachedApiKey;
+
 		private string LoadApiKey()
 		{
-			var env = Environment.GetEnvironmentVariable("MOODLEGPT_API_KEY");
-
-			if (!string.IsNullOrWhiteSpace(env))
+			if (!string.IsNullOrWhiteSpace(cachedApiKey))
 			{
-				return env.Trim();
+				return cachedApiKey;
 			}
 
-			var dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-			var file = Path.Combine(dir, "apikey.txt");
+			var configDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SEBMoodleGPT");
+			var configFile = Path.Combine(configDir, "apikey");
 
-			if (File.Exists(file))
+			if (File.Exists(configFile))
 			{
-				var key = File.ReadAllText(file).Trim();
+				var saved = File.ReadAllText(configFile).Trim();
 
-				if (!string.IsNullOrWhiteSpace(key))
+				if (!string.IsNullOrWhiteSpace(saved))
 				{
-					return key;
+					cachedApiKey = saved;
+					return cachedApiKey;
 				}
 			}
 
-			return null;
+			var key = PromptForApiKey();
+
+			if (string.IsNullOrWhiteSpace(key))
+			{
+				return null;
+			}
+
+			Directory.CreateDirectory(configDir);
+			File.WriteAllText(configFile, key);
+			cachedApiKey = key;
+
+			return cachedApiKey;
+		}
+
+		private string PromptForApiKey()
+		{
+			string result = null;
+
+			using (var form = new Form())
+			using (var label = new Label())
+			using (var textBox = new TextBox())
+			using (var button = new Button())
+			{
+				form.Text = "MoodleGPT - API Key";
+				form.StartPosition = FormStartPosition.CenterScreen;
+				form.FormBorderStyle = FormBorderStyle.FixedDialog;
+				form.MaximizeBox = false;
+				form.MinimizeBox = false;
+				form.ClientSize = new System.Drawing.Size(450, 130);
+				form.TopMost = true;
+
+				label.Text = "Introduce tu API key de Anthropic (Claude):";
+				label.Location = new System.Drawing.Point(15, 15);
+				label.AutoSize = true;
+
+				textBox.Location = new System.Drawing.Point(15, 45);
+				textBox.Size = new System.Drawing.Size(420, 25);
+				textBox.UseSystemPasswordChar = true;
+
+				button.Text = "Guardar";
+				button.Location = new System.Drawing.Point(355, 85);
+				button.Size = new System.Drawing.Size(80, 30);
+				button.DialogResult = DialogResult.OK;
+
+				form.AcceptButton = button;
+				form.Controls.Add(label);
+				form.Controls.Add(textBox);
+				form.Controls.Add(button);
+
+				if (form.ShowDialog() == DialogResult.OK && !string.IsNullOrWhiteSpace(textBox.Text))
+				{
+					result = textBox.Text.Trim();
+				}
+			}
+
+			return result;
 		}
 	}
 }

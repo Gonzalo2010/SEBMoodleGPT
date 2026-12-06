@@ -63,21 +63,11 @@ SEB es un navegador seguro para exámenes. MoodleGPT es una extensión de Chrome
 
 ## Configurar la API key
 
-Necesitas una API key de Anthropic (Claude). Hay dos formas de configurarla:
+Necesitas una API key de Anthropic (Claude).
 
-### Opción 1: Archivo `apikey.txt` (recomendada)
+La primera vez que entres a un quiz de Moodle, SEB te pedirá la API key con un cuadro de diálogo. Solo hay que introducirla una vez: se guarda automáticamente en `%AppData%\SEBMoodleGPT\` para futuras sesiones.
 
-Crear un archivo `apikey.txt` en la misma carpeta que `SafeExamBrowser.exe` con tu API key:
-
-```
-sk-ant-api03-tu-clave-aqui
-```
-
-### Opción 2: Variable de entorno
-
-Definir la variable de entorno `MOODLEGPT_API_KEY` con tu API key antes de ejecutar SEB.
-
-> La API key se ofusca en memoria (hex) y nunca se muestra en la interfaz. El archivo `apikey.txt` está en `.gitignore` para que no se suba al repositorio por error.
+Si quieres cambiar la clave, borra la carpeta `SEBMoodleGPT` de `%AppData%` y te la volverá a pedir.
 
 ## Compilación manual
 
