@@ -109,4 +109,4 @@ msbuild SafeExamBrowser.sln /p:Configuration=Release /p:Platform=x64
 
 ## Disclaimer
 
-Este proyecto es exclusivamente con fines educativos como tarea de una asignatura de ciberseguridad. No me hago responsable del uso indebido.
+Este proyecto es exclusivamente con fines educativos de ciberseguridad. No me hago responsable del uso indebido.
