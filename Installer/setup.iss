@@ -7,7 +7,7 @@ OutputBaseFilename=SEBMoodleGPT-Setup
 OutputDir=..\InstallerOutput
 Compression=lzma2
 SolidCompression=yes
-ArchitecturesInstallIn64BitModeOnly=x64
+ArchitecturesAllowed=x64
 DisableProgramGroupPage=yes
 
 [Files]
