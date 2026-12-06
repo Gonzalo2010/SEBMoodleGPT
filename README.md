@@ -24,7 +24,6 @@
 
 Este proyecto combina ambos: la funcionalidad de MoodleGPT se inyecta directamente dentro de SEB como JavaScript embebido, sin extensiones, sin rastro, indetectable.
 
-> Proyecto educativo de ciberseguridad ofensiva.
 
 ---
 
