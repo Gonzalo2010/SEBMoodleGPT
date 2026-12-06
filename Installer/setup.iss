@@ -13,6 +13,11 @@ DisableProgramGroupPage=yes
 [Dirs]
 Name: "{localappdata}\SafeExamBrowser\Temp"
 
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\.seb"; ValueType: string; ValueData: "SafeExamBrowser"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SafeExamBrowser"; ValueType: string; ValueData: "Safe Exam Browser Configuration"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SafeExamBrowser\shell\open\command"; ValueType: string; ValueData: """{app}\SafeExamBrowser.exe"" ""%1"""; Flags: uninsdeletekey
+
 [Files]
 Source: "..\artifacts\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
