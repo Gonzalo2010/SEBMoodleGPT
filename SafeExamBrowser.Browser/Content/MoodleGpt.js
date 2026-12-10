@@ -15,14 +15,27 @@
   var _active = new Map();
   var _ready = false;
 
+  function _dot() {
+    var d = document.getElementById('_mgpt_dot');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = '_mgpt_dot';
+      d.style.cssText = 'position:fixed;bottom:12px;right:12px;width:10px;height:10px;border-radius:50%;z-index:999999;pointer-events:none;transition:background 0.2s';
+      document.body.appendChild(d);
+    }
+    return d;
+  }
+
   document.addEventListener('keydown', function(e) {
     if (e.key !== 'Control' || e.repeat || _dead) return;
     _on = true;
+    _dot().style.background = '#22c55e';
     var now = Date.now();
     _taps.push(now);
     if (_taps.length > 3) _taps.shift();
     if (_taps.length === 3 && (_taps[2] - _taps[0]) < 5000) {
       _dead = true; _on = false;
+      _dot().style.background = '#ef4444';
       _active.forEach(function(c) { c.abort(); });
       _active.clear();
       return;
@@ -33,8 +46,7 @@
   document.addEventListener('keyup', function(e) {
     if (e.key !== 'Control') return;
     _on = false;
-    _active.forEach(function(c) { c.abort(); });
-    _active.clear();
+    _dot().style.background = '';
   }, true);
 
   function _n(t, lc) {
@@ -144,22 +156,20 @@
     };
   }
 
-  async function _ask(question, images, qid) {
-    if (!_on || _dead) return null;
+  async function _ask(question, images, qid, formEl) {
     var ctrl = new AbortController();
     _active.set(qid, ctrl);
     var imgData = [];
     if (images && images.length) {
       for (var i = 0; i < images.length; i++) {
-        if (!_on) { _active.delete(qid); return null; }
         try { imgData.push(await _i2b(images[i])); } catch(e) {}
       }
     }
-    if (!_on) { _active.delete(qid); return null; }
     var req;
     if (_prov === 'openai') req = _buildOpenAI(question, imgData);
     else if (_prov === 'gemini') req = _buildGemini(question, imgData);
     else req = _buildAnthropic(question, imgData);
+    if (formEl) formEl.style.outline = '2px solid #facc15';
     try {
       var r = await fetch(req.url, {
         method:'POST',
@@ -168,13 +178,13 @@
         signal:ctrl.signal
       });
       _active.delete(qid);
-      if (!_on) return null;
-      if (!r.ok) return null;
+      if (!r.ok) { if (formEl) formEl.style.outline = '2px solid #ef4444'; return null; }
       var d = await r.json();
-      if (!_on) return null;
       var txt = req.parse(d);
+      if (formEl) formEl.style.outline = '2px solid #22c55e';
+      setTimeout(function(){ if (formEl) formEl.style.outline = ''; }, 2000);
       return {response:txt,normalized:_n(txt)};
-    } catch(e) { _active.delete(qid); return null; }
+    } catch(e) { _active.delete(qid); if (formEl) formEl.style.outline = ''; return null; }
   }
 
   function _hSel(form, ans) {
@@ -262,8 +272,8 @@
     var question = _eq(form);
     var imgs = Array.from(qt.querySelectorAll('img'));
     var id = ++_qid;
-    var ans = await _ask(question, imgs, id);
-    if (!ans || !_on) return;
+    var ans = await _ask(question, imgs, id, form);
+    if (!ans) return;
     _ac(form, ans);
   }
 
@@ -274,6 +284,7 @@
     for (var i = 0; i < forms.length; i++) {
       var q = forms[i].querySelector('.qtext');
       if (!q) continue;
+      q.style.cursor = 'pointer';
       q.addEventListener('click', _click);
     }
   }

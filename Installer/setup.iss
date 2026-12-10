@@ -17,6 +17,14 @@ Name: "{localappdata}\SafeExamBrowser\Temp"
 Root: HKCU; Subkey: "Software\Classes\.seb"; ValueType: string; ValueData: "SafeExamBrowser"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\SafeExamBrowser"; ValueType: string; ValueData: "Safe Exam Browser Configuration"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\SafeExamBrowser\shell\open\command"; ValueType: string; ValueData: """{app}\SafeExamBrowser.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\seb"; ValueType: string; ValueData: "Safe Exam Browser"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\seb"; ValueName: "URL Protocol"; ValueType: string; ValueData: ""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\seb\DefaultIcon"; ValueType: string; ValueData: """{app}\SafeExamBrowser.exe"",0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\seb\shell\open\command"; ValueType: string; ValueData: """{app}\SafeExamBrowser.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\sebs"; ValueType: string; ValueData: "Safe Exam Browser"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\sebs"; ValueName: "URL Protocol"; ValueType: string; ValueData: ""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\sebs\DefaultIcon"; ValueType: string; ValueData: """{app}\SafeExamBrowser.exe"",0"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\sebs\shell\open\command"; ValueType: string; ValueData: """{app}\SafeExamBrowser.exe"" ""%1"""; Flags: uninsdeletekey
 
 [Files]
 Source: "..\artifacts\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
