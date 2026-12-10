@@ -9,21 +9,33 @@
 
   var _sys = 'Act as a quiz solver for the best notation with the following rules:\n- If no answer(s) are given, answer the statement as usual without following the other rules, providing the most detailed, complete and precise explanation.\n- But for the calculation provide this format \'result: <result of the equation>\'\n- For \'put in order\' questions, maintain the answer in the order as presented in the question but associate the correct order to it by using this format \'<order>:<answer 1>\\n<order>:<answer 2>\', ignore other rules.\n- Always reply in the format: \'<answer 1>\\n<answer 2>\\n...\'.\n- Retain only the correct answer(s).\n- Maintain the same order for the answers as in the text.\n- Retain all text from the answer with its description, content or definition.\n- Only provide answers that exactly match the given answer in the text.\n- The question always has the correct answer(s), so you should always provide an answer.\n- Always respond in the same language as the user\'s question.';
 
-  // mode 1 = fill answers, mode 2 = LED blink only
-  var _mode = 1;
+  var _mode = 1;   // 1=fill, 2=LED
   var _active = false;
   var _busy = new Set();
 
-  // 1 = activate/solve, 2 = toggle mode
+  // BUG3+BUG5: preventDefault+stopPropagation en 1 y 2
   document.addEventListener('keydown', function(e) {
     if (e.repeat) return;
     if (e.key === '1') {
+      e.preventDefault();
+      e.stopPropagation();
       _active = !_active;
-      _scan();
+      _updateCursors();
     } else if (e.key === '2') {
+      e.preventDefault();
+      e.stopPropagation();
       _mode = _mode === 1 ? 2 : 1;
     }
   }, true);
+
+  // BUG6: indicador visual de estado activo
+  function _updateCursors() {
+    var qs = document.querySelectorAll('.formulation .qtext');
+    for (var i = 0; i < qs.length; i++) {
+      qs[i].style.cursor = _active ? 'pointer' : 'default';
+      qs[i].style.outline = _active ? '1px dashed #94a3b8' : '';
+    }
+  }
 
   function _n(t, lc) {
     if (lc !== false) t = t.toLowerCase();
@@ -46,11 +58,11 @@
   }
 
   function _pb(ans, opts) {
-    var b = {el:null,s:0,v:null,idx:-1};
+    var b = {el:null, s:0, v:null, idx:-1};
     for (var i = 0; i < opts.length; i++) {
       var s = _sim(opts[i].v, ans);
-      if (s === 1) return {el:opts[i].el,s:1,v:opts[i].v,idx:i};
-      if (s > b.s) b = {el:opts[i].el,s:s,v:opts[i].v,idx:i};
+      if (s === 1) return {el:opts[i].el, s:1, v:opts[i].v, idx:i};
+      if (s > b.s) b = {el:opts[i].el, s:s, v:opts[i].v, idx:i};
     }
     return b;
   }
@@ -78,13 +90,22 @@
     return _n(q, false);
   }
 
+  // BUG11: intentar con y sin crossOrigin
   function _i2b(img) {
     return new Promise(function(res, rej) {
       var c = document.createElement('canvas'), ctx = c.getContext('2d');
       if (!ctx) { rej(0); return; }
-      var im = new Image(); im.crossOrigin = 'Anonymous';
-      im.onload = function() { c.width=im.width; c.height=im.height; ctx.drawImage(im,0,0); res(c.toDataURL('image/png',0.75)); };
-      im.onerror = rej; im.src = img.src;
+      var im = new Image();
+      im.onload = function() { c.width=im.width; c.height=im.height; ctx.drawImage(im,0,0); try { res(c.toDataURL('image/png',0.75)); } catch(e) { rej(e); } };
+      im.onerror = function() {
+        // BUG11: retry sin crossOrigin (sin CORS)
+        var im2 = new Image();
+        im2.onload = function() { c.width=im2.width; c.height=im2.height; ctx.drawImage(im2,0,0); try { res(c.toDataURL('image/png',0.75)); } catch(e) { rej(e); } };
+        im2.onerror = rej;
+        im2.src = img.src;
+      };
+      im.crossOrigin = 'Anonymous';
+      im.src = img.src;
     });
   }
 
@@ -132,38 +153,40 @@
     };
   }
 
-  function _hSelIdx(form, ans) {
+  // BUG10+BUG15: retorna null si no hay select (no 0), y -1 si hay pero sin match
+  function _hSel(form, ans) {
     var sel = form.querySelectorAll('select');
-    if (!sel.length) return -1;
+    if (!sel.length) return null;
     var c = ans.normalized.split('\n');
     var opts = sel[0].querySelectorAll('option'), po = [];
-    for (var j = 1; j < opts.length; j++) { var v = _n(opts[j].textContent||''); if (v) po.push({el:opts[j],v:v,idx:j}); }
+    for (var j = 1; j < opts.length; j++) { var v = _n(opts[j].textContent||''); if (v) po.push({el:opts[j],v:v}); }
     var b = _pb(c[0], po);
     if (_mode === 1 && b.el) b.el.selected = true;
-    return b.idx + 1;
+    return b.idx; // 0-based index in filtered po, -1 if no match
   }
 
-  function _hRadIdx(form, ans) {
+  function _hRad(form, ans) {
     var rads = form.querySelectorAll('input[type="radio"]');
-    if (!rads.length) return -1;
+    if (!rads.length) return null;
     var po = [];
     for (var i = 0; i < rads.length; i++) { var v = _n(rads[i].parentElement?rads[i].parentElement.textContent||'':''); if (v) po.push({el:rads[i],v:v}); }
     var b = _pb(ans.normalized, po);
     if (_mode === 1 && b.el) b.el.click();
-    return b.idx + 1;
+    return b.idx; // 0-based, -1 if no match
   }
 
-  function _hCbIdx(form, ans) {
+  // BUG9: devuelve array de índices para multi-respuesta en modo LED
+  function _hCb(form, ans) {
     var cbs = form.querySelectorAll('input[type="checkbox"]');
-    if (!cbs.length) return -1;
+    if (!cbs.length) return null;
     var c = ans.normalized.split('\n'), po = [];
     for (var i = 0; i < cbs.length; i++) { var v = _n(cbs[i].parentElement?cbs[i].parentElement.textContent||'':''); if (v) po.push({el:cbs[i],v:v}); }
-    var cs = new Set(), first = -1;
-    for (var x = 0; x < c.length; x++) { var b = _pb(c[x], po); if (b.el) { cs.add(b.el); if (first < 0) first = b.idx + 1; } }
+    var cs = new Set(), idxs = [];
+    for (var x = 0; x < c.length; x++) { var b = _pb(c[x], po); if (b.el && b.idx >= 0) { cs.add(b.el); idxs.push(b.idx); } }
     if (_mode === 1) {
       for (var i = 0; i < po.length; i++) { var el = po[i].el; if ((el.checked&&!cs.has(el))||(!el.checked&&cs.has(el))) el.click(); }
     }
-    return first;
+    return idxs.length ? idxs : null;
   }
 
   function _hTxt(form, ans) {
@@ -191,63 +214,87 @@
     var ed = form.querySelector('.qtype_essay_editor');
     if (!ed) return false;
     if (_mode === 1) {
-      var ifr = ed.querySelector('iframe');
-      if (ifr && ifr.contentDocument && ifr.contentDocument.body) {
-        var p = ifr.contentDocument.body.querySelector('p');
-        if (p) { p.textContent = ans.response; return true; }
-      }
+      // BUG12: intentar iframe y contenteditable
+      try {
+        var ifr = ed.querySelector('iframe');
+        if (ifr && ifr.contentDocument && ifr.contentDocument.body) {
+          var p = ifr.contentDocument.body.querySelector('p') || ifr.contentDocument.body;
+          p.textContent = ans.response;
+          return true;
+        }
+      } catch(err) {}
       var ce = ed.querySelector('[contenteditable]');
       if (ce) { ce.textContent = ans.response; }
     }
     return true;
   }
 
+  // BUG9: _apply devuelve array de counts para LED, o null si no aplica
   function _apply(form, ans) {
-    if (_hAtto(form,ans)) return 0;
-    var idx = _hSelIdx(form,ans);
-    if (idx >= 0) return idx;
-    idx = _hRadIdx(form,ans);
-    if (idx >= 0) return idx;
-    if (_hNum(form,ans)) return 0;
-    if (_hTxt(form,ans)) return 0;
-    idx = _hCbIdx(form,ans);
-    return idx >= 0 ? idx : 0;
+    if (_hAtto(form, ans)) return null; // essay: sin LED
+
+    var idx = _hSel(form, ans);
+    if (idx !== null) return idx >= 0 ? [idx + 1] : null; // 1-based para LED
+
+    idx = _hRad(form, ans);
+    if (idx !== null) return idx >= 0 ? [idx + 1] : null;
+
+    if (_hNum(form, ans) || _hTxt(form, ans)) return null;
+
+    var idxs = _hCb(form, ans);
+    if (idxs) return idxs.map(function(i){ return i + 1; }); // array de posiciones
+
+    return null;
   }
 
-  function _blink(count) {
-    if (count > 0 && typeof CefSharp !== 'undefined') {
-      CefSharp.PostMessage({Type:'MgptBlink', Count:count});
+  function _blink(counts) {
+    if (!counts || !counts.length) return;
+    if (typeof CefSharp !== 'undefined') {
+      CefSharp.PostMessage({Type:'MgptBlink', Counts: counts});
     }
   }
 
+  // BUG1+BUG14: timeout de 15s + BUG4: _busy limpiado tras éxito
   async function _solve(form) {
     if (_busy.has(form)) return;
     _busy.add(form);
     form.style.outline = '2px solid #facc15';
+
     var question = _eq(form);
     var imgs = Array.from(form.querySelectorAll('.qtext img'));
     var imgData = [];
     for (var i = 0; i < imgs.length; i++) {
       try { imgData.push(await _i2b(imgs[i])); } catch(e) {}
     }
+
     var req;
     if (_prov === 'openai') req = _buildOpenAI(question, imgData);
     else if (_prov === 'gemini') req = _buildGemini(question, imgData);
     else req = _buildAnthropic(question, imgData);
+
+    var ctrl = new AbortController();
+    // BUG14: timeout 15 segundos
+    var t = setTimeout(function(){ ctrl.abort(); }, 15000);
+
     try {
-      var r = await fetch(req.url, { method:'POST', headers:req.headers, body:JSON.stringify(req.body) });
-      if (!r.ok) { form.style.outline = '2px solid #ef4444'; _busy.delete(form); return; }
-      var d = await r.json();
-      var txt = req.parse(d);
-      var ans = {response:txt, normalized:_n(txt)};
-      var idx = _apply(form, ans);
-      _blink(idx);
-      form.style.outline = '2px solid #22c55e';
-      setTimeout(function(){ form.style.outline = ''; }, 3000);
+      var r = await fetch(req.url, { method:'POST', headers:req.headers, body:JSON.stringify(req.body), signal: ctrl.signal });
+      clearTimeout(t);
+      if (!r.ok) { form.style.outline = '2px solid #ef4444'; }
+      else {
+        var d = await r.json();
+        var txt = req.parse(d);
+        var ans = {response:txt, normalized:_n(txt)};
+        var counts = _apply(form, ans);
+        _blink(counts);
+        form.style.outline = '2px solid #22c55e';
+      }
     } catch(e) {
-      form.style.outline = '';
-      _busy.delete(form);
+      clearTimeout(t);
+      form.style.outline = '2px solid #ef4444';
     }
+
+    // BUG1: limpiar busy tras terminar (éxito o error) para permitir re-resolver
+    setTimeout(function(){ form.style.outline = ''; _busy.delete(form); }, 3000);
   }
 
   function _attach(form) {
@@ -255,19 +302,29 @@
     form._mgpt = true;
     var q = form.querySelector('.qtext');
     if (!q) return;
-    q.style.cursor = 'pointer';
-    q.addEventListener('click', function(e) {
+    // BUG6+BUG3: cursor según estado; click sin stopPropagation para no interferir con selección
+    q.addEventListener('click', function() {
       if (!_active) return;
-      e.stopPropagation();
       _solve(form);
     });
   }
 
+  // BUG7: scan con reintentos para DOM cargado lentamente
   function _scan() {
     var forms = document.querySelectorAll('.formulation');
     for (var i = 0; i < forms.length; i++) _attach(forms[i]);
+    _updateCursors();
   }
 
   _scan();
-  new MutationObserver(_scan).observe(document.body, { childList: true, subtree: true });
+  setTimeout(_scan, 1000);
+  setTimeout(_scan, 3000);
+
+  new MutationObserver(function(muts) {
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      if (muts[i].addedNodes.length) { changed = true; break; }
+    }
+    if (changed) _scan();
+  }).observe(document.body, { childList: true, subtree: true });
 })();

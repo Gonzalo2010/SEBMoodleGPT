@@ -224,7 +224,7 @@ namespace SafeExamBrowser.Browser
 
 				if (msg?.Type == "MgptBlink")
 				{
-					led.Blink(msg.Count);
+					led.Blink(msg.Counts);
 					return;
 				}
 			}
@@ -236,7 +236,7 @@ namespace SafeExamBrowser.Browser
 		private class BrowserMessage
 		{
 			public string Type { get; set; }
-			public int Count { get; set; }
+			public int[] Counts { get; set; }
 		}
 	}
 }

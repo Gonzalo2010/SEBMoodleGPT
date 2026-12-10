@@ -7,9 +7,11 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace SafeExamBrowser.Browser
 {
@@ -21,40 +23,60 @@ namespace SafeExamBrowser.Browser
 		private const byte VK_CAPITAL = 0x14;
 		private const uint KEYEVENTF_KEYUP = 0x0002;
 
-		private bool _running = false;
+		private readonly Queue<int[]> _queue = new Queue<int[]>();
+		private bool _processing = false;
+		private readonly object _lock = new object();
 
-		internal void Blink(int count)
+		// counts: array of blink counts (one per answer, e.g. [3] or [1,3] for multi-answer)
+		internal void Blink(int[] counts)
 		{
-			if (_running || count < 1 || count > 10) return;
-			_running = true;
+			if (counts == null || counts.Length == 0) return;
 
-			Task.Run(() =>
+			lock (_lock)
 			{
-				try
+				_queue.Enqueue(counts);
+				if (!_processing)
 				{
-					bool wasOn = Console.CapsLock;
+					_processing = true;
+					Task.Run(() => ProcessQueue());
+				}
+			}
+		}
 
-					// Ensure Caps Lock starts OFF
-					if (wasOn) Toggle();
-					Thread.Sleep(200);
+		private void ProcessQueue()
+		{
+			while (true)
+			{
+				int[] counts;
 
-					for (int i = 0; i < count; i++)
+				lock (_lock)
+				{
+					if (_queue.Count == 0) { _processing = false; return; }
+					counts = _queue.Dequeue();
+				}
+
+				bool wasOn = Control.IsKeyLocked(Keys.CapsLock);
+
+				if (wasOn) { Toggle(); Thread.Sleep(150); }
+
+				for (int g = 0; g < counts.Length; g++)
+				{
+					int n = counts[g];
+
+					for (int i = 0; i < n; i++)
 					{
-						Toggle(); // ON
-						Thread.Sleep(300);
-						Toggle(); // OFF
-						if (i < count - 1) Thread.Sleep(300);
+						Toggle(); Thread.Sleep(300);
+						Toggle();
+						if (i < n - 1) Thread.Sleep(250);
 					}
 
-					// Restore original state
-					Thread.Sleep(200);
-					if (Console.CapsLock != wasOn) Toggle();
+					if (g < counts.Length - 1) Thread.Sleep(900);
 				}
-				finally
-				{
-					_running = false;
-				}
-			});
+
+				Thread.Sleep(200);
+
+				if (Control.IsKeyLocked(Keys.CapsLock) != wasOn) Toggle();
+			}
 		}
 
 		private void Toggle()
