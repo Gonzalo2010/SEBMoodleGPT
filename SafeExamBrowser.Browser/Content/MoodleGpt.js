@@ -9,45 +9,7 @@
 
   var _sys = 'Act as a quiz solver for the best notation with the following rules:\n- If no answer(s) are given, answer the statement as usual without following the other rules, providing the most detailed, complete and precise explanation.\n- But for the calculation provide this format \'result: <result of the equation>\'\n- For \'put in order\' questions, maintain the answer in the order as presented in the question but associate the correct order to it by using this format \'<order>:<answer 1>\\n<order>:<answer 2>\', ignore other rules.\n- Always reply in the format: \'<answer 1>\\n<answer 2>\\n...\'.\n- Retain only the correct answer(s).\n- Maintain the same order for the answers as in the text.\n- Retain all text from the answer with its description, content or definition.\n- Only provide answers that exactly match the given answer in the text.\n- The question always has the correct answer(s), so you should always provide an answer.\n- Always respond in the same language as the user\'s question.';
 
-  var _on = false;
-  var _dead = false;
-  var _taps = [];
-  var _active = new Map();
-  var _ready = false;
-
-  function _dot() {
-    var d = document.getElementById('_mgpt_dot');
-    if (!d) {
-      d = document.createElement('div');
-      d.id = '_mgpt_dot';
-      d.style.cssText = 'position:fixed;bottom:12px;right:12px;width:10px;height:10px;border-radius:50%;z-index:999999;pointer-events:none;transition:background 0.2s';
-      document.body.appendChild(d);
-    }
-    return d;
-  }
-
-  document.addEventListener('keydown', function(e) {
-    if (e.key !== 'Control' || e.repeat || _dead) return;
-    _on = true;
-    _dot().style.background = '#22c55e';
-    var now = Date.now();
-    _taps.push(now);
-    if (_taps.length > 3) _taps.shift();
-    if (_taps.length === 3 && (_taps[2] - _taps[0]) < 5000) {
-      _dead = true; _on = false;
-      _dot().style.background = '#ef4444';
-      _active.forEach(function(c) { c.abort(); });
-      _active.clear();
-      return;
-    }
-    if (!_ready) _su();
-  }, true);
-
-  document.addEventListener('keyup', function(e) {
-    if (e.key !== 'Control') return;
-    _on = false;
-    _dot().style.background = '';
-  }, true);
+  var _done = new Set();
 
   function _n(t, lc) {
     if (lc !== false) t = t.toLowerCase();
@@ -156,37 +118,6 @@
     };
   }
 
-  async function _ask(question, images, qid, formEl) {
-    var ctrl = new AbortController();
-    _active.set(qid, ctrl);
-    var imgData = [];
-    if (images && images.length) {
-      for (var i = 0; i < images.length; i++) {
-        try { imgData.push(await _i2b(images[i])); } catch(e) {}
-      }
-    }
-    var req;
-    if (_prov === 'openai') req = _buildOpenAI(question, imgData);
-    else if (_prov === 'gemini') req = _buildGemini(question, imgData);
-    else req = _buildAnthropic(question, imgData);
-    if (formEl) formEl.style.outline = '2px solid #facc15';
-    try {
-      var r = await fetch(req.url, {
-        method:'POST',
-        headers:req.headers,
-        body:JSON.stringify(req.body),
-        signal:ctrl.signal
-      });
-      _active.delete(qid);
-      if (!r.ok) { if (formEl) formEl.style.outline = '2px solid #ef4444'; return null; }
-      var d = await r.json();
-      var txt = req.parse(d);
-      if (formEl) formEl.style.outline = '2px solid #22c55e';
-      setTimeout(function(){ if (formEl) formEl.style.outline = ''; }, 2000);
-      return {response:txt,normalized:_n(txt)};
-    } catch(e) { _active.delete(qid); if (formEl) formEl.style.outline = ''; return null; }
-  }
-
   function _hSel(form, ans) {
     var sel = form.querySelectorAll('select');
     if (!sel.length) return false;
@@ -263,29 +194,43 @@
     _hCb(form,ans);
   }
 
-  var _qid = 0;
-
-  async function _click(e) {
-    if (!_on || _dead) return;
-    var qt = e.currentTarget, form = qt.closest('.formulation');
-    if (!form) return;
+  async function _solveForm(form) {
+    var id = form.getAttribute('id') || form.getAttribute('data-slot');
+    if (_done.has(id)) return;
+    _done.add(id);
+    form.style.outline = '2px solid #facc15';
     var question = _eq(form);
-    var imgs = Array.from(qt.querySelectorAll('img'));
-    var id = ++_qid;
-    var ans = await _ask(question, imgs, id, form);
-    if (!ans) return;
-    _ac(form, ans);
+    var imgs = Array.from(form.querySelectorAll('.qtext img'));
+    var imgData = [];
+    for (var i = 0; i < imgs.length; i++) {
+      try { imgData.push(await _i2b(imgs[i])); } catch(e) {}
+    }
+    var req;
+    if (_prov === 'openai') req = _buildOpenAI(question, imgData);
+    else if (_prov === 'gemini') req = _buildGemini(question, imgData);
+    else req = _buildAnthropic(question, imgData);
+    try {
+      var r = await fetch(req.url, { method:'POST', headers:req.headers, body:JSON.stringify(req.body) });
+      if (!r.ok) { form.style.outline = '2px solid #ef4444'; return; }
+      var d = await r.json();
+      var txt = req.parse(d);
+      var ans = {response:txt, normalized:_n(txt)};
+      _ac(form, ans);
+      form.style.outline = '2px solid #22c55e';
+      setTimeout(function(){ form.style.outline = ''; }, 3000);
+    } catch(e) { form.style.outline = ''; _done.delete(id); }
   }
 
-  function _su() {
-    if (_dead || _ready) return;
-    _ready = true;
+  function _run() {
     var forms = document.querySelectorAll('.formulation');
     for (var i = 0; i < forms.length; i++) {
-      var q = forms[i].querySelector('.qtext');
-      if (!q) continue;
-      q.style.cursor = 'pointer';
-      q.addEventListener('click', _click);
+      _solveForm(forms[i]);
     }
   }
+
+  // Ejecutar al cargar y observar si aparecen más preguntas (exámenes paginados)
+  setTimeout(_run, 800);
+
+  var _obs = new MutationObserver(function() { _run(); });
+  _obs.observe(document.body, { childList: true, subtree: true });
 })();
