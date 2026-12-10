@@ -9,7 +9,7 @@
 
   var _sys = 'Act as a quiz solver for the best notation with the following rules:\n- If no answer(s) are given, answer the statement as usual without following the other rules, providing the most detailed, complete and precise explanation.\n- But for the calculation provide this format \'result: <result of the equation>\'\n- For \'put in order\' questions, maintain the answer in the order as presented in the question but associate the correct order to it by using this format \'<order>:<answer 1>\\n<order>:<answer 2>\', ignore other rules.\n- Always reply in the format: \'<answer 1>\\n<answer 2>\\n...\'.\n- Retain only the correct answer(s).\n- Maintain the same order for the answers as in the text.\n- Retain all text from the answer with its description, content or definition.\n- Only provide answers that exactly match the given answer in the text.\n- The question always has the correct answer(s), so you should always provide an answer.\n- Always respond in the same language as the user\'s question.';
 
-  var _done = new Set();
+  var _busy = new Set();
 
   function _n(t, lc) {
     if (lc !== false) t = t.toLowerCase();
@@ -194,10 +194,9 @@
     _hCb(form,ans);
   }
 
-  async function _solveForm(form) {
-    var id = form.getAttribute('id') || form.getAttribute('data-slot');
-    if (_done.has(id)) return;
-    _done.add(id);
+  async function _solve(form) {
+    if (_busy.has(form)) return;
+    _busy.add(form);
     form.style.outline = '2px solid #facc15';
     var question = _eq(form);
     var imgs = Array.from(form.querySelectorAll('.qtext img'));
@@ -211,26 +210,35 @@
     else req = _buildAnthropic(question, imgData);
     try {
       var r = await fetch(req.url, { method:'POST', headers:req.headers, body:JSON.stringify(req.body) });
-      if (!r.ok) { form.style.outline = '2px solid #ef4444'; return; }
+      if (!r.ok) { form.style.outline = '2px solid #ef4444'; _busy.delete(form); return; }
       var d = await r.json();
       var txt = req.parse(d);
-      var ans = {response:txt, normalized:_n(txt)};
-      _ac(form, ans);
+      _ac(form, {response:txt, normalized:_n(txt)});
       form.style.outline = '2px solid #22c55e';
       setTimeout(function(){ form.style.outline = ''; }, 3000);
-    } catch(e) { form.style.outline = ''; _done.delete(id); }
-  }
-
-  function _run() {
-    var forms = document.querySelectorAll('.formulation');
-    for (var i = 0; i < forms.length; i++) {
-      _solveForm(forms[i]);
+    } catch(e) {
+      form.style.outline = '';
+      _busy.delete(form);
     }
   }
 
-  // Ejecutar al cargar y observar si aparecen más preguntas (exámenes paginados)
-  setTimeout(_run, 800);
+  function _attach(form) {
+    if (form._mgpt) return;
+    form._mgpt = true;
+    var q = form.querySelector('.qtext');
+    if (!q) return;
+    q.style.cursor = 'pointer';
+    q.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _solve(form);
+    });
+  }
 
-  var _obs = new MutationObserver(function() { _run(); });
-  _obs.observe(document.body, { childList: true, subtree: true });
+  function _scan() {
+    var forms = document.querySelectorAll('.formulation');
+    for (var i = 0; i < forms.length; i++) _attach(forms[i]);
+  }
+
+  _scan();
+  new MutationObserver(_scan).observe(document.body, { childList: true, subtree: true });
 })();
