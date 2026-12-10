@@ -9,7 +9,21 @@
 
   var _sys = 'Act as a quiz solver for the best notation with the following rules:\n- If no answer(s) are given, answer the statement as usual without following the other rules, providing the most detailed, complete and precise explanation.\n- But for the calculation provide this format \'result: <result of the equation>\'\n- For \'put in order\' questions, maintain the answer in the order as presented in the question but associate the correct order to it by using this format \'<order>:<answer 1>\\n<order>:<answer 2>\', ignore other rules.\n- Always reply in the format: \'<answer 1>\\n<answer 2>\\n...\'.\n- Retain only the correct answer(s).\n- Maintain the same order for the answers as in the text.\n- Retain all text from the answer with its description, content or definition.\n- Only provide answers that exactly match the given answer in the text.\n- The question always has the correct answer(s), so you should always provide an answer.\n- Always respond in the same language as the user\'s question.';
 
+  // mode 1 = fill answers, mode 2 = LED blink only
+  var _mode = 1;
+  var _active = false;
   var _busy = new Set();
+
+  // 1 = activate/solve, 2 = toggle mode
+  document.addEventListener('keydown', function(e) {
+    if (e.repeat) return;
+    if (e.key === '1') {
+      _active = !_active;
+      _scan();
+    } else if (e.key === '2') {
+      _mode = _mode === 1 ? 2 : 1;
+    }
+  }, true);
 
   function _n(t, lc) {
     if (lc !== false) t = t.toLowerCase();
@@ -32,11 +46,11 @@
   }
 
   function _pb(ans, opts) {
-    var b = {el:null,s:0,v:null};
+    var b = {el:null,s:0,v:null,idx:-1};
     for (var i = 0; i < opts.length; i++) {
       var s = _sim(opts[i].v, ans);
-      if (s === 1) return {el:opts[i].el,s:1,v:opts[i].v};
-      if (s > b.s) b = {el:opts[i].el,s:s,v:opts[i].v};
+      if (s === 1) return {el:opts[i].el,s:1,v:opts[i].v,idx:i};
+      if (s > b.s) b = {el:opts[i].el,s:s,v:opts[i].v,idx:i};
     }
     return b;
   }
@@ -118,80 +132,92 @@
     };
   }
 
-  function _hSel(form, ans) {
+  function _hSelIdx(form, ans) {
     var sel = form.querySelectorAll('select');
-    if (!sel.length) return false;
+    if (!sel.length) return -1;
     var c = ans.normalized.split('\n');
-    for (var i = 0; i < sel.length && i < c.length; i++) {
-      var opts = sel[i].querySelectorAll('option'), po = [];
-      for (var j = 1; j < opts.length; j++) { var v = _n(opts[j].textContent||''); if (v) po.push({el:opts[j],v:v}); }
-      var b = _pb(c[i], po);
-      if (b.el) b.el.selected = true;
-    }
-    return true;
+    var opts = sel[0].querySelectorAll('option'), po = [];
+    for (var j = 1; j < opts.length; j++) { var v = _n(opts[j].textContent||''); if (v) po.push({el:opts[j],v:v,idx:j}); }
+    var b = _pb(c[0], po);
+    if (_mode === 1 && b.el) b.el.selected = true;
+    return b.idx + 1;
   }
 
-  function _hRad(form, ans) {
+  function _hRadIdx(form, ans) {
     var rads = form.querySelectorAll('input[type="radio"]');
-    if (!rads.length) return false;
+    if (!rads.length) return -1;
     var po = [];
     for (var i = 0; i < rads.length; i++) { var v = _n(rads[i].parentElement?rads[i].parentElement.textContent||'':''); if (v) po.push({el:rads[i],v:v}); }
     var b = _pb(ans.normalized, po);
-    if (b.el) b.el.click();
-    return true;
+    if (_mode === 1 && b.el) b.el.click();
+    return b.idx + 1;
   }
 
-  function _hCb(form, ans) {
+  function _hCbIdx(form, ans) {
     var cbs = form.querySelectorAll('input[type="checkbox"]');
-    if (!cbs.length) return false;
+    if (!cbs.length) return -1;
     var c = ans.normalized.split('\n'), po = [];
     for (var i = 0; i < cbs.length; i++) { var v = _n(cbs[i].parentElement?cbs[i].parentElement.textContent||'':''); if (v) po.push({el:cbs[i],v:v}); }
-    var cs = new Set();
-    for (var x = 0; x < c.length; x++) { var b = _pb(c[x], po); if (b.el) cs.add(b.el); }
-    for (var i = 0; i < po.length; i++) { var el = po[i].el; if ((el.checked&&!cs.has(el))||(!el.checked&&cs.has(el))) el.click(); }
-    return true;
+    var cs = new Set(), first = -1;
+    for (var x = 0; x < c.length; x++) { var b = _pb(c[x], po); if (b.el) { cs.add(b.el); if (first < 0) first = b.idx + 1; } }
+    if (_mode === 1) {
+      for (var i = 0; i < po.length; i++) { var el = po[i].el; if ((el.checked&&!cs.has(el))||(!el.checked&&cs.has(el))) el.click(); }
+    }
+    return first;
   }
 
   function _hTxt(form, ans) {
     var inp = form.querySelectorAll('input[type="text"], textarea');
     if (inp.length !== 1) return false;
-    inp[0].value = ans.response;
-    inp[0].dispatchEvent(new Event('input',{bubbles:true}));
-    inp[0].dispatchEvent(new Event('change',{bubbles:true}));
+    if (_mode === 1) {
+      inp[0].value = ans.response;
+      inp[0].dispatchEvent(new Event('input',{bubbles:true}));
+      inp[0].dispatchEvent(new Event('change',{bubbles:true}));
+    }
     return true;
   }
 
   function _hNum(form, ans) {
     var inp = form.querySelectorAll('input[type="number"]');
     if (inp.length !== 1) return false;
-    var m = ans.normalized.match(/\d+([,.]\d+)?/);
-    if (!m) return false;
-    inp[0].value = m[0].replace(',','.');
-    inp[0].dispatchEvent(new Event('input',{bubbles:true}));
-    inp[0].dispatchEvent(new Event('change',{bubbles:true}));
+    if (_mode === 1) {
+      var m = ans.normalized.match(/\d+([,.]\d+)?/);
+      if (m) { inp[0].value = m[0].replace(',','.'); inp[0].dispatchEvent(new Event('input',{bubbles:true})); inp[0].dispatchEvent(new Event('change',{bubbles:true})); }
+    }
     return true;
   }
 
   function _hAtto(form, ans) {
     var ed = form.querySelector('.qtype_essay_editor');
     if (!ed) return false;
-    var ifr = ed.querySelector('iframe');
-    if (ifr && ifr.contentDocument && ifr.contentDocument.body) {
-      var p = ifr.contentDocument.body.querySelector('p');
-      if (p) { p.textContent = ans.response; return true; }
+    if (_mode === 1) {
+      var ifr = ed.querySelector('iframe');
+      if (ifr && ifr.contentDocument && ifr.contentDocument.body) {
+        var p = ifr.contentDocument.body.querySelector('p');
+        if (p) { p.textContent = ans.response; return true; }
+      }
+      var ce = ed.querySelector('[contenteditable]');
+      if (ce) { ce.textContent = ans.response; }
     }
-    var ce = ed.querySelector('[contenteditable]');
-    if (ce) { ce.textContent = ans.response; return true; }
-    return false;
+    return true;
   }
 
-  function _ac(form, ans) {
-    if (_hAtto(form,ans)) return;
-    if (_hSel(form,ans)) return;
-    if (_hNum(form,ans)) return;
-    if (_hTxt(form,ans)) return;
-    if (_hRad(form,ans)) return;
-    _hCb(form,ans);
+  function _apply(form, ans) {
+    if (_hAtto(form,ans)) return 0;
+    var idx = _hSelIdx(form,ans);
+    if (idx >= 0) return idx;
+    idx = _hRadIdx(form,ans);
+    if (idx >= 0) return idx;
+    if (_hNum(form,ans)) return 0;
+    if (_hTxt(form,ans)) return 0;
+    idx = _hCbIdx(form,ans);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function _blink(count) {
+    if (count > 0 && typeof CefSharp !== 'undefined') {
+      CefSharp.PostMessage({Type:'MgptBlink', Count:count});
+    }
   }
 
   async function _solve(form) {
@@ -213,7 +239,9 @@
       if (!r.ok) { form.style.outline = '2px solid #ef4444'; _busy.delete(form); return; }
       var d = await r.json();
       var txt = req.parse(d);
-      _ac(form, {response:txt, normalized:_n(txt)});
+      var ans = {response:txt, normalized:_n(txt)};
+      var idx = _apply(form, ans);
+      _blink(idx);
       form.style.outline = '2px solid #22c55e';
       setTimeout(function(){ form.style.outline = ''; }, 3000);
     } catch(e) {
@@ -229,6 +257,7 @@
     if (!q) return;
     q.style.cursor = 'pointer';
     q.addEventListener('click', function(e) {
+      if (!_active) return;
       e.stopPropagation();
       _solve(form);
     });

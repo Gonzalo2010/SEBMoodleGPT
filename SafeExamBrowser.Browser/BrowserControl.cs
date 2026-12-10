@@ -1,6 +1,6 @@
 ﻿/*
  * Copyright (c) 2026 ETH Zürich, IT Services
- * 
+ *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -32,6 +32,7 @@ namespace SafeExamBrowser.Browser
 		private readonly IJsDialogHandler javaScriptDialogHandler;
 		private readonly IKeyboardHandler keyboardHandler;
 		private readonly ILogger logger;
+		private readonly MoodleGptLed led;
 		private readonly IRenderProcessMessageHandler renderProcessMessageHandler;
 		private readonly IRequestHandler requestHandler;
 
@@ -71,6 +72,7 @@ namespace SafeExamBrowser.Browser
 			this.javaScriptDialogHandler = javaScriptDialogHandler;
 			this.keyboardHandler = keyboardHandler;
 			this.logger = logger;
+			this.led = new MoodleGptLed();
 			this.renderProcessMessageHandler = renderProcessMessageHandler;
 			this.requestHandler = requestHandler;
 		}
@@ -216,7 +218,25 @@ namespace SafeExamBrowser.Browser
 
 		private void WebBrowser_JavascriptMessageReceived(object sender, JavascriptMessageReceivedEventArgs e)
 		{
+			try
+			{
+				var msg = e.ConvertMessageTo<BrowserMessage>();
+
+				if (msg?.Type == "MgptBlink")
+				{
+					led.Blink(msg.Count);
+					return;
+				}
+			}
+			catch { }
+
 			clipboard.Update(e);
+		}
+
+		private class BrowserMessage
+		{
+			public string Type { get; set; }
+			public int Count { get; set; }
 		}
 	}
 }
